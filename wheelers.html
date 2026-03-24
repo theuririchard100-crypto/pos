@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wheelers Bike Mart POS</title>
+</head>
+
+<body style="margin:0;font-family:Segoe UI,Arial;background:#f4f6f7;">
+
+<!-- HEADER -->
+<div style="background:#0d1b2a;color:white;padding:15px;text-align:center;">
+    <h1 style="margin:0;">WHEELERS BIKE MART POS SYSTEM</h1>
+    <p style="margin:5px;">Smart Inventory & Sales Management</p>
+</div>
+
+<div style="display:flex;flex-wrap:wrap;">
+
+<!-- STOCK MANAGEMENT -->
+<div style="flex:1;padding:20px;">
+    <h2>📦 Stock Management</h2>
+
+    <input id="itemName" placeholder="Item Name (e.g. Milk, Sugar, Bread)" 
+    style="width:100%;padding:10px;margin:5px 0;border-radius:5px;border:1px solid #ccc;">
+
+    <input id="itemPrice" type="number" placeholder="Price (KSh)" 
+    style="width:100%;padding:10px;margin:5px 0;border-radius:5px;border:1px solid #ccc;">
+
+    <input id="itemQty" type="number" placeholder="Quantity" 
+    style="width:100%;padding:10px;margin:5px 0;border-radius:5px;border:1px solid #ccc;">
+
+    <button onclick="addStock()" 
+    style="width:100%;padding:12px;background:#2ecc71;color:white;border:none;border-radius:5px;font-weight:bold;">
+        Add / Update Stock
+    </button>
+
+    <h3>Available Stock</h3>
+    <ul id="stockList" style="list-style:none;padding:0;"></ul>
+</div>
+
+<!-- POS SECTION -->
+<div style="flex:1;padding:20px;background:#e9ecef;">
+    <h2>🛒 Sales Terminal</h2>
+
+    <select id="productSelect" 
+    style="width:100%;padding:10px;margin-bottom:10px;border-radius:5px;"></select>
+
+    <input id="saleQty" type="number" placeholder="Quantity" 
+    style="width:100%;padding:10px;margin-bottom:10px;border-radius:5px;">
+
+    <button onclick="addToCart()" 
+    style="width:100%;padding:12px;background:#0077b6;color:white;border:none;border-radius:5px;">
+        Add to Cart
+    </button>
+
+    <h3>Cart</h3>
+    <ul id="cartList" style="list-style:none;padding:0;"></ul>
+
+    <h3>Total: KSh <span id="total">0</span></h3>
+
+    <button onclick="checkout()" 
+    style="width:100%;padding:12px;background:#f77f00;color:white;border:none;border-radius:5px;font-weight:bold;">
+        Complete Sale
+    </button>
+</div>
+
+<!-- DAILY REPORT -->
+<div style="flex:1;padding:20px;">
+    <h2>📊 Daily Report</h2>
+
+    <p><strong>Total Sales:</strong> KSh <span id="dailySales">0</span></p>
+
+    <button onclick="resetDaily()" 
+    style="padding:10px;background:#d62828;color:white;border:none;border-radius:5px;">
+        Reset Daily Sales
+    </button>
+</div>
+
+</div>
+
+<!-- FOOTER -->
+<div style="background:#0d1b2a;color:white;text-align:center;padding:10px;margin-top:10px;">
+    <p>© 2026 Wheelers Bike Mart | POS System</p>
+</div>
+
+<script>
+let stock = JSON.parse(localStorage.getItem("wbm_stock")) || [];
+let cart = [];
+let dailySales = Number(localStorage.getItem("wbm_sales")) || 0;
+
+function saveData(){
+    localStorage.setItem("wbm_stock", JSON.stringify(stock));
+    localStorage.setItem("wbm_sales", dailySales);
+}
+
+function renderStock(){
+    let list = document.getElementById("stockList");
+    let select = document.getElementById("productSelect");
+
+    list.innerHTML = "";
+    select.innerHTML = "";
+
+    stock.forEach((item, index)=>{
+        list.innerHTML += `
+        <li style="padding:8px;background:white;margin:5px 0;border-radius:5px;">
+            ${item.name} - KSh ${item.price} (Qty: ${item.qty})
+        </li>`;
+
+        select.innerHTML += `<option value="${index}">${item.name}</option>`;
+    });
+}
+
+function addStock(){
+    let name = document.getElementById("itemName").value.trim();
+    let price = Number(document.getElementById("itemPrice").value);
+    let qty = Number(document.getElementById("itemQty").value);
+
+    if(!name || price<=0 || qty<=0){
+        alert("Enter valid details");
+        return;
+    }
+
+    let existing = stock.find(item => item.name.toLowerCase() === name.toLowerCase());
+
+    if(existing){
+        existing.qty += qty;
+        existing.price = price;
+    } else {
+        stock.push({name, price, qty});
+    }
+
+    saveData();
+    renderStock();
+
+    document.getElementById("itemName").value="";
+    document.getElementById("itemPrice").value="";
+    document.getElementById("itemQty").value="";
+}
+
+function addToCart(){
+    let index = document.getElementById("productSelect").value;
+    let qty = Number(document.getElementById("saleQty").value);
+
+    let item = stock[index];
+
+    if(!item || qty <=0 || qty > item.qty){
+        alert("Invalid quantity");
+        return;
+    }
+
+    item.qty -= qty;
+
+    cart.push({
+        name: item.name,
+        price: item.price,
+        qty: qty
+    });
+
+    renderStock();
+    renderCart();
+    saveData();
+}
+
+function renderCart(){
+    let list = document.getElementById("cartList");
+    let total = 0;
+
+    list.innerHTML = "";
+
+    cart.forEach(item=>{
+        let sub = item.price * item.qty;
+        total += sub;
+
+        list.innerHTML += `
+        <li style="padding:8px;background:white;margin:5px 0;border-radius:5px;">
+            ${item.name} x${item.qty} = KSh ${sub}
+        </li>`;
+    });
+
+    document.getElementById("total").innerText = total;
+}
+
+function checkout(){
+    let total = Number(document.getElementById("total").innerText);
+
+    if(total === 0){
+        alert("Cart is empty");
+        return;
+    }
+
+    dailySales += total;
+    cart = [];
+
+    document.getElementById("cartList").innerHTML = "";
+    document.getElementById("total").innerText = 0;
+    document.getElementById("dailySales").innerText = dailySales;
+
+    saveData();
+}
+
+function resetDaily(){
+    if(confirm("Reset daily sales?")){
+        dailySales = 0;
+        saveData();
+        document.getElementById("dailySales").innerText = 0;
+    }
+}
+
+document.getElementById("dailySales").innerText = dailySales;
+
+renderStock();
+</script>
+
+</body>
+</html>
